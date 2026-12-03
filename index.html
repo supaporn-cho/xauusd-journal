@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XAUUSD Trade Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e6e8ee;--muted:#8b93a3;
+  --green:#22c38e;--red:#f2545b;--gold:#e0b84f;--blue:#5aa2ff;--chip:#252a35;
+  --radius:12px;--mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+:root[data-theme="light"]{
+  --bg:#f5f6f8;--panel:#ffffff;--panel2:#f0f2f5;--line:#dfe3ea;--text:#1b1f27;--muted:#667085;
+  --green:#0f9f6e;--red:#d63d45;--gold:#b48a1f;--blue:#2f6fdb;--chip:#eef1f5;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'IBM Plex Sans Thai',system-ui,sans-serif;font-size:15px;line-height:1.5}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:10px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+.sync{font-size:12.5px;color:var(--muted);margin-left:auto}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--gold);border-color:var(--gold);color:#1b1500;font-weight:600}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{padding:16px 0 60px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.card .k{font-size:12.5px;color:var(--muted)}
+.card .v{font-family:var(--mono);font-size:22px;font-weight:500;margin-top:2px}
+.card .s{font-size:12px;color:var(--muted)}
+.pos{color:var(--green)}.neg{color:var(--red)}
+section{margin-top:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.panel h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+svg{display:block;width:100%;height:auto}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.tabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;padding:6px 10px;border-radius:8px;color:var(--muted)}
+.tabs button.on{background:var(--panel);color:var(--text)}
+select,input,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.spacer{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-weight:500;color:var(--muted);text-align:left;font-size:12.5px;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{font-family:var(--mono);white-space:nowrap}
+tr:hover td{background:var(--panel2)}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--chip);white-space:nowrap}
+.chip.buy{color:var(--green)}.chip.sell{color:var(--red)}
+.chip.tp{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.chip.sl{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.chip.open{color:var(--blue)}
+.chip.auto{color:var(--gold)}
+.muted{color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.list{display:none}
+.item{border-bottom:1px solid var(--line);padding:10px 2px}
+.item .row1{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.item .row2{font-family:var(--mono);font-size:13px;margin-top:4px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);padding:0;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dlg-h{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600;display:flex;align-items:center}
+.dlg-b{padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg-b .full{grid-column:1/-1}
+.dlg-b label{font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px}
+.dlg-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.hint{font-size:12.5px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+.check{display:flex;align-items:center;gap:8px}
+.check input{width:auto}
+@media (max-width:760px){
+  .sync{order:5;width:100%;margin-left:0}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .tbl{display:none}.list{display:block}
+  .dlg-b{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><span class="dot"></span>XAUUSD Trade Journal</div>
+    <span class="sync" id="sync">ยังไม่ได้เชื่อมต่อ</span>
+    <button class="ghost" id="btnTheme" title="สลับธีม">◐</button>
+    <button id="btnSettings">ตั้งค่า</button>
+    <button class="primary" id="btnAdd">+ บันทึกไม้</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="cards" id="cards"></div>
+
+  <section class="panel">
+    <h2>กราฟผลสะสม (R)</h2>
+    <div class="legend"><span><i style="background:var(--gold)"></i>ไม้จริงของฉัน</span><span><i style="background:var(--blue)"></i>ตามสัญญาณระบบ</span></div>
+    <div id="chart"></div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="tabs" id="tabs">
+        <button data-f="all" class="on">ทั้งหมด</button>
+        <button data-f="sig">สัญญาณ</button>
+        <button data-f="mine">ไม้จริง</button>
+      </div>
+      <select id="fTf" style="width:auto"><option value="">ทุก TF</option><option>15m</option><option>4H</option></select>
+      <div class="spacer"></div>
+      <button class="ghost" id="btnCsv">ส่งออก CSV</button>
+      <button class="ghost" id="btnReload">โหลดใหม่</button>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>เวลา (ไทย)</th><th>ที่มา</th><th>TF / Setup</th><th>ทิศ</th><th>Entry</th><th>SL</th><th>TP</th><th>ผลสัญญาณ</th><th>เข้าจริง</th><th>ผลจริง</th><th></th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+  <p class="hint">ข้อมูลเก็บเป็นไฟล์ JSON ใน GitHub repo private ของคุณ · Token เก็บในเบราว์เซอร์นี้เท่านั้น · วิเคราะห์ตามกฎระบบ ไม่ใช่คำแนะนำการลงทุน</p>
+</main>
+
+<dialog id="dlgEntry">
+  <form method="dialog" id="formEntry">
+    <div class="dlg-h"><span id="entryTitle">บันทึกไม้</span></div>
+    <div class="dlg-b">
+      <div><label>เวลา (ไทย)</label><input type="datetime-local" name="signalTime" required></div>
+      <div><label>ที่มา</label><select name="source"><option value="manual">บันทึกเอง</option><option value="auto">สัญญาณระบบ</option></select></div>
+      <div><label>TF</label><select name="tf"><option>15m</option><option>4H</option><option>อื่นๆ</option></select></div>
+      <div><label>Setup</label><select name="setup"><option value="A">A – Bounce</option><option value="B">B – Break &amp; Retest</option><option value="-">อื่นๆ</option></select></div>
+      <div><label>ทิศ</label><select name="dir"><option value="buy">Buy</option><option value="sell">Sell</option></select></div>
+      <div><label>ผลสัญญาณ</label><select name="status"><option value="open">ยังเปิดอยู่</option><option value="tp">ชน TP</option><option value="sl">ชน SL</option><option value="cancel">ยกเลิก/ไม่เกิด</option></select></div>
+      <div><label>Entry (แผน)</label><input type="number" step="0.01" name="entry" required></div>
+      <div><label>SL</label><input type="number" step="0.01" name="sl" required></div>
+      <div><label>TP</label><input type="number" step="0.01" name="tp" required></div>
+      <div class="check" style="align-self:end"><input type="checkbox" name="taken" id="cTaken"><label for="cTaken" style="margin:0;color:var(--text)">ฉันเข้าเทรดจริง</label></div>
+      <div><label>ราคาเข้าจริง</label><input type="number" step="0.01" name="actualEntry"></div>
+      <div><label>ราคาออกจริง</label><input type="number" step="0.01" name="actualExit"></div>
+      <div><label>Lot</label><input type="number" step="0.01" name="lot" placeholder="0.01"></div>
+      <div><label>กำไร/ขาดทุน ($)</label><input type="number" step="0.01" name="pnlUsd" placeholder="เว้นว่าง = คำนวณให้"></div>
+      <div class="full"><label>โน้ต / บทเรียน</label><textarea name="note" placeholder="เช่น เข้าก่อนแท่งปิด, เลื่อน SL, อารมณ์ตอนเทรด"></textarea></div>
+    </div>
+    <div class="dlg-f">
+      <button type="button" class="ghost" id="btnDelete" style="margin-right:auto;color:var(--red)">ลบ</button>
+      <button type="button" id="btnCancelEntry">ยกเลิก</button>
+      <button type="submit" class="primary">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSettings">
+  <form method="dialog" id="formSettings">
+    <div class="dlg-h">ตั้งค่าการเชื่อมต่อ GitHub</div>
+    <div class="dlg-b">
+      <div><label>Owner</label><input name="owner" placeholder="supaporn-cho" required></div>
+      <div><label>Repo ข้อมูล (private)</label><input name="repo" placeholder="xauusd-journal-data" required></div>
+      <div><label>Branch</label><input name="branch" placeholder="main"></div>
+      <div><label>ไฟล์ข้อมูล</label><input name="path" placeholder="data/journal.json"></div>
+      <div class="full"><label>GitHub Token (Fine-grained, สิทธิ์ Contents: Read and write เฉพาะ repo นี้)</label><input name="token" type="password" autocomplete="off" placeholder="github_pat_..."></div>
+      <p class="hint full">ข้อมูลอยู่ใน repo private แยกจากตัวแอป · Token เก็บใน localStorage ของเบราว์เซอร์นี้เท่านั้น ส่งไปที่ api.github.com เท่านั้น · ต้องใส่ Token ทุกเครื่องที่จะเปิดดู (repo private อ่านไม่ได้ถ้าไม่มี Token)</p>
+    </div>
+    <div class="dlg-f">
+      <button type="button" id="btnCancelSettings">ยกเลิก</button>
+      <button type="submit" class="primary">บันทึกและโหลด</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+  const LS = 'tj-settings-v1';
+  const $ = s => document.querySelector(s);
+  const safeGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+  // ---------- settings ----------
+  const defaults = { owner: 'supaporn-cho', repo: 'xauusd-journal-data', branch: 'main', path: 'data/journal.json', token: '' };
+  let cfg = Object.assign({}, defaults, JSON.parse(safeGet(LS) || '{}'));
+  const saveCfg = () => safeSet(LS, JSON.stringify(cfg));
+
+  // theme
+  const th = safeGet('tj-theme'); if (th) document.documentElement.dataset.theme = th;
+  $('#btnTheme').onclick = () => {
+    const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = cur; safeSet('tj-theme', cur); render();
+  };
+
+  // ---------- GitHub storage ----------
+  let journal = { version: 1, entries: [] }, sha = null, loaded = false;
+  const api = () => `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.path.split('/').map(encodeURIComponent).join('/')}`;
+  const headers = () => {
+    const h = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (cfg.token) h.Authorization = 'Bearer ' + cfg.token;
+    return h;
+  };
+  const b64decode = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, '')), c => c.charCodeAt(0)));
+  const b64encode = s => { const bytes = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+
+  async function fetchJournal() {
+    const r = await fetch(api() + '?ref=' + encodeURIComponent(cfg.branch) + '&t=' + Date.now(), { headers: headers(), cache: 'no-store' });
+    if (r.status === 404) return { data: { version: 1, entries: [] }, sha: null };
+    if (!r.ok) throw new Error('GitHub ' + r.status + ': ' + (await r.text()).slice(0, 160));
+    const j = await r.json();
+    const data = JSON.parse(b64decode(j.content || '') || '{"version":1,"entries":[]}');
+    if (!Array.isArray(data.entries)) data.entries = [];
+    return { data, sha: j.sha };
+  }
+
+  async function load() {
+    setSync('กำลังโหลด…');
+    try {
+      const res = await fetchJournal();
+      journal = res.data; sha = res.sha; loaded = true;
+      setSync('โหลดแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + (cfg.token ? '' : ' · อ่านอย่างเดียว'));
+      render();
+      return true;
+    } catch (e) {
+      setSync('โหลดไม่สำเร็จ'); toast(e.message); return false;
+    }
+  }
+
+  // apply a change to the latest copy, then commit (retry on conflict)
+  async function mutate(fn, message) {
+    if (!cfg.token) throw new Error('ยังไม่ได้ใส่ GitHub Token ในหน้าตั้งค่า');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await fetchJournal();
+      const data = res.data;
+      const out = fn(data);
+      data.updated = new Date().toISOString();
+      const body = { message: message || 'journal update', content: b64encode(JSON.stringify(data, null, 2) + '\n'), branch: cfg.branch };
+      if (res.sha) body.sha = res.sha;
+      const r = await fetch(api(), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, headers()), body: JSON.stringify(body) });
+      if (r.status === 409 || r.status === 422) { await new Promise(z => setTimeout(z, 600)); continue; }
+      if (!r.ok) throw new Error('GitHub ' + r.status + ': ' + (await r.text()).slice(0, 160));
+      const j = await r.json();
+      journal = data; sha = j.content && j.content.sha; loaded = true;
+      setSync('บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }));
+      render();
+      return out;
+    }
+    throw new Error('บันทึกไม่สำเร็จ (ข้อมูลชนกัน) ลองใหม่อีกครั้ง');
+  }
+
+  // ---------- calculations ----------
+  const num = v => (v === '' || v === null || v === undefined || isNaN(+v)) ? null : +v;
+  const dirSign = e => e.dir === 'sell' ? -1 : 1;
+  const riskOf = e => (num(e.entry) !== null && num(e.sl) !== null) ? Math.abs(e.entry - e.sl) : null;
+  function sigR(e) { if (e.status === 'tp') { const r = riskOf(e); return r ? Math.abs(e.tp - e.entry) / r : 1; } if (e.status === 'sl') return -1; return null; }
+  function myPnl(e) {
+    if (!e.taken) return null;
+    if (num(e.pnlUsd) !== null) return +e.pnlUsd;
+    if (num(e.actualEntry) === null || num(e.actualExit) === null) return null;
+    const lot = num(e.lot) ?? 0.01;
+    return (e.actualExit - e.actualEntry) * dirSign(e) * lot * 100;
+  }
+  function myR(e) {
+    if (!e.taken || num(e.actualEntry) === null || num(e.actualExit) === null) return null;
+    const risk = Math.abs(e.actualEntry - e.sl); if (!risk) return null;
+    return (e.actualExit - e.actualEntry) * dirSign(e) / risk;
+  }
+  const fmt = (v, d = 2) => v === null || v === undefined || v === '' ? '–' : (+v).toFixed(d);
+  const fmtSigned = (v, d = 2) => { if (v === null) return '–'; const t = Math.abs(v) < 0.5 * Math.pow(10, -d) ? 0 : v; return (t > 0 ? '+' : '') + t.toFixed(d); };
+  const thTime = iso => { if (!iso) return '–'; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+
+  // ---------- render ----------
+  let filter = 'all';
+  function rows() {
+    const tf = $('#fTf').value;
+    return journal.entries.slice().sort((a, b) => (b.signalTime || '').localeCompare(a.signalTime || ''))
+      .filter(e => filter === 'all' || (filter === 'sig' ? e.source === 'auto' : e.taken))
+      .filter(e => !tf || e.tf === tf);
+  }
+
+  function render() {
+    const es = journal.entries;
+    const sig = es.filter(e => e.source === 'auto' && (e.status === 'tp' || e.status === 'sl'));
+    const sigW = sig.filter(e => e.status === 'tp').length;
+    const sigR_ = sig.reduce((s, e) => s + (sigR(e) || 0), 0);
+    const mine = es.filter(e => e.taken && myPnl(e) !== null);
+    const mineW = mine.filter(e => myPnl(e) > 0).length;
+    const pnl = mine.reduce((s, e) => s + myPnl(e), 0);
+    const mineR = mine.reduce((s, e) => s + (myR(e) || 0), 0);
+    const open = es.filter(e => e.status === 'open').length;
+    const card = (k, v, s, cls = '') => `<div class="card"><div class="k">${k}</div><div class="v ${cls}">${v}</div><div class="s">${s}</div></div>`;
+    $('#cards').innerHTML =
+      card('สัญญาณระบบ (ปิดแล้ว)', sig.length, `Win rate ${sig.length ? (sigW / sig.length * 100).toFixed(0) : 0}% · เปิดอยู่ ${open}`) +
+      card('ผลตามสัญญาณ', fmtSigned(sigR_, 1) + 'R', 'ถ้าเข้าทุกสัญญาณ (ไม่รวม spread)', sigR_ > 0 ? 'pos' : sigR_ < 0 ? 'neg' : '') +
+      card('ไม้จริงของฉัน', mine.length, `Win rate ${mine.length ? (mineW / mine.length * 100).toFixed(0) : 0}% · ${fmtSigned(mineR, 1)}R`) +
+      card('กำไร/ขาดทุนจริง', (pnl >= 0 ? '+$' : '−$') + Math.abs(pnl).toFixed(2), 'รวมทุกไม้ที่บันทึก', pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : '');
+    renderChart();
+    renderTable();
+  }
+
+  function renderChart() {
+    const es = journal.entries.slice().sort((a, b) => (a.signalTime || '').localeCompare(b.signalTime || ''));
+    const s1 = [0], s2 = [0];
+    es.forEach(e => { const r = sigR(e); if (e.source === 'auto' && r !== null) s1.push(s1.at(-1) + r); const m = myR(e); if (m !== null) s2.push(s2.at(-1) + m); });
+    const W = 1000, H = 180, P = 24;
+    const all = s1.concat(s2); const mn = Math.min(0, ...all), mx = Math.max(1, ...all);
+    const y = v => H - P - (v - mn) / (mx - mn || 1) * (H - 2 * P);
+    const path = s => s.map((v, i) => `${i ? 'L' : 'M'}${(P + i / Math.max(1, s.length - 1) * (W - 2 * P)).toFixed(1)},${y(v).toFixed(1)}`).join('');
+    if (s1.length < 2 && s2.length < 2) { $('#chart').innerHTML = '<div class="empty">ยังไม่มีไม้ที่ปิดแล้ว</div>'; return; }
+    $('#chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟผลสะสม">
+      <line x1="${P}" x2="${W - P}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)" stroke-dasharray="4 4"/>
+      <text x="${P}" y="${y(0) - 4}" fill="var(--muted)" font-size="11">0R</text>
+      ${s1.length > 1 ? `<path d="${path(s1)}" fill="none" stroke="var(--blue)" stroke-width="2"/>` : ''}
+      ${s2.length > 1 ? `<path d="${path(s2)}" fill="none" stroke="var(--gold)" stroke-width="2.5"/>` : ''}
+      <text x="${W - P}" y="14" text-anchor="end" fill="var(--muted)" font-size="11">สูงสุด ${mx.toFixed(1)}R</text>
+    </svg>`;
+  }
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const statusChip = s => ({ open: '<span class="chip open">เปิดอยู่</span>', tp: '<span class="chip tp">TP</span>', sl: '<span class="chip sl">SL</span>', cancel: '<span class="chip">ยกเลิก</span>' }[s] || '<span class="chip">–</span>');
+  const dirChip = d => `<span class="chip ${d}">${d === 'sell' ? 'Sell' : 'Buy'}</span>`;
+  const srcChip = s => s === 'auto' ? '<span class="chip auto">ระบบ</span>' : '<span class="chip">บันทึกเอง</span>';
+
+  function renderTable() {
+    const rs = rows();
+    if (!rs.length) {
+      const msg = loaded ? 'ยังไม่มีรายการ' : 'กด "ตั้งค่า" เพื่อเชื่อมต่อ GitHub repo';
+      $('#tbody').innerHTML = `<tr><td colspan="11" class="empty">${msg}</td></tr>`; $('#list').innerHTML = `<div class="empty">${msg}</div>`; return;
+    }
+    $('#tbody').innerHTML = rs.map(e => {
+      const p = myPnl(e), r = myR(e);
+      return `<tr>
+        <td>${thTime(e.signalTime)}</td><td>${srcChip(e.source)}</td><td>${esc(e.tf)} · ${esc(e.setup)}</td><td>${dirChip(e.dir)}</td>
+        <td class="num">${fmt(e.entry)}</td><td class="num">${fmt(e.sl)}</td><td class="num">${fmt(e.tp)}</td>
+        <td>${statusChip(e.status)}</td>
+        <td>${e.taken ? '✅ ' + fmt(e.actualEntry) : '<span class="muted">–</span>'}</td>
+        <td class="num ${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">${p === null ? '–' : (p >= 0 ? '+$' : '−$') + Math.abs(p).toFixed(2) + (r !== null ? ` (${fmtSigned(r, 1)}R)` : '')}</td>
+        <td><button class="ghost" data-edit="${esc(e.id)}">แก้ไข</button></td></tr>`;
+    }).join('');
+    $('#list').innerHTML = rs.map(e => {
+      const p = myPnl(e);
+      return `<div class="item" data-edit="${esc(e.id)}">
+        <div class="row1">${dirChip(e.dir)} ${statusChip(e.status)} ${srcChip(e.source)} <span class="muted">${esc(e.tf)} · ${esc(e.setup)} · ${thTime(e.signalTime)}</span></div>
+        <div class="row2">E ${fmt(e.entry)} · SL ${fmt(e.sl)} · TP ${fmt(e.tp)}${e.taken ? ` · <span class="${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">จริง ${p === null ? 'ยังไม่ปิด' : (p >= 0 ? '+$' : '−$') + Math.abs(p).toFixed(2)}</span>` : ''}</div>
+        ${e.note ? `<div class="muted" style="font-size:13px;margin-top:3px">${esc(e.note)}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  // ---------- entry dialog ----------
+  const dlgE = $('#dlgEntry'), fE = $('#formEntry');
+  let editingId = null;
+  const toLocalInput = iso => { const d = iso ? new Date(iso) : new Date(); const t = new Date(d.getTime() + 7 * 3600e3); return t.toISOString().slice(0, 16); };
+  const fromLocalInput = v => new Date(v + ':00+07:00').toISOString();
+
+  function openEntry(e) {
+    editingId = e ? e.id : null;
+    $('#entryTitle').textContent = e ? 'แก้ไขรายการ' : 'บันทึกไม้ใหม่';
+    $('#btnDelete').style.display = e ? '' : 'none';
+    $('#btnDelete').dataset.armed = ''; $('#btnDelete').textContent = 'ลบ';
+    const v = e || { source: 'manual', tf: '15m', setup: 'A', dir: 'buy', status: 'open', taken: true, lot: 0.01 };
+    fE.signalTime.value = toLocalInput(v.signalTime);
+    ['source', 'tf', 'setup', 'dir', 'status', 'entry', 'sl', 'tp', 'actualEntry', 'actualExit', 'lot', 'pnlUsd', 'note'].forEach(k => { fE[k].value = v[k] ?? ''; });
+    fE.taken.checked = !!v.taken;
+    dlgE.showModal();
+  }
+
+  fE.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const g = k => fE[k].value;
+    const patch = {
+      signalTime: fromLocalInput(g('signalTime')), source: g('source'), tf: g('tf'), setup: g('setup'), dir: g('dir'), status: g('status'),
+      entry: num(g('entry')), sl: num(g('sl')), tp: num(g('tp')), taken: fE.taken.checked,
+      actualEntry: num(g('actualEntry')), actualExit: num(g('actualExit')), lot: num(g('lot')), pnlUsd: num(g('pnlUsd')), note: g('note').trim()
+    };
+    try {
+      const id = editingId;
+      await mutate(d => {
+        if (id) { const e = d.entries.find(x => x.id === id); if (e) Object.assign(e, patch, { updated: new Date().toISOString() }); }
+        else d.entries.push(Object.assign({ id: 'm-' + Date.now().toString(36), created: new Date().toISOString() }, patch));
+      }, id ? 'edit entry ' + id : 'add manual trade');
+      dlgE.close(); toast('บันทึกแล้ว');
+    } catch (e) { toast(e.message); }
+  });
+  $('#btnCancelEntry').onclick = () => dlgE.close();
+  $('#btnDelete').onclick = async () => {
+    if (!editingId) return;
+    const id = editingId;
+    if ($('#btnDelete').dataset.armed !== '1') { $('#btnDelete').dataset.armed = '1'; $('#btnDelete').textContent = 'กดอีกครั้งเพื่อยืนยันลบ'; setTimeout(() => { $('#btnDelete').dataset.armed = ''; $('#btnDelete').textContent = 'ลบ'; }, 3000); return; }
+    try { await mutate(d => { d.entries = d.entries.filter(x => x.id !== id); }, 'delete entry ' + id); dlgE.close(); toast('ลบแล้ว'); } catch (e) { toast(e.message); }
+  };
+  $('#btnAdd').onclick = () => openEntry(null);
+  document.addEventListener('click', ev => { const t = ev.target.closest('[data-edit]'); if (t) { const e = journal.entries.find(x => x.id === t.dataset.edit); if (e) openEntry(e); } });
+
+  // ---------- settings dialog ----------
+  const dlgS = $('#dlgSettings'), fS = $('#formSettings');
+  $('#btnSettings').onclick = () => { ['owner', 'repo', 'branch', 'path', 'token'].forEach(k => fS[k].value = cfg[k] || ''); dlgS.showModal(); };
+  $('#btnCancelSettings').onclick = () => dlgS.close();
+  fS.addEventListener('submit', ev => {
+    ev.preventDefault();
+    ['owner', 'repo', 'branch', 'path', 'token'].forEach(k => cfg[k] = fS[k].value.trim());
+    cfg.branch = cfg.branch || 'main'; cfg.path = cfg.path || 'data/journal.json';
+    saveCfg(); dlgS.close(); load();
+  });
+
+  // ---------- misc ----------
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); filter = b.dataset.f; renderTable(); });
+  $('#fTf').onchange = renderTable;
+  $('#btnReload').onclick = load;
+  $('#btnCsv').onclick = () => {
+    const cols = ['id', 'signalTime', 'source', 'tf', 'setup', 'dir', 'entry', 'sl', 'tp', 'status', 'taken', 'actualEntry', 'actualExit', 'lot', 'pnlUsd', 'note'];
+    const csv = [cols.join(',')].concat(journal.entries.map(e => cols.map(c => { const v = c === 'pnlUsd' ? myPnl(e) : e[c]; const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'xauusd-journal.csv'; a.click();
+  };
+  function setSync(t) { $('#sync').textContent = t; }
+  let tt; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3200); }
+
+  // ---------- automation API (used by the hourly Claude task) ----------
+  // Example: await TJ.ready; await TJ.addSignal({id:'s-20261203-1015-15m-buy', signalTime:'2026-12-03T03:15:00Z', tf:'15m', setup:'A', dir:'buy', entry:3650, sl:3644, tp:3656});
+  //          await TJ.updateSignal('s-20261203-1015-15m-buy', {status:'tp', resultTime:'...'});
+  const ready = load();
+  window.TJ = {
+    ready,
+    hasToken: () => !!cfg.token,
+    list: () => JSON.parse(JSON.stringify(journal.entries)),
+    get: id => journal.entries.find(e => e.id === id) || null,
+    async addSignal(s) {
+      if (!s || !s.id) throw new Error('signal ต้องมี id');
+      return mutate(d => {
+        if (d.entries.some(e => e.id === s.id)) return 'exists';
+        d.entries.push(Object.assign({ source: 'auto', status: 'open', taken: false, created: new Date().toISOString() }, s));
+        return 'added';
+      }, 'auto: add signal ' + s.id);
+    },
+    async updateSignal(id, patch) {
+      const allowed = ['status', 'resultTime', 'note', 'entry', 'sl', 'tp'];
+      return mutate(d => {
+        const e = d.entries.find(x => x.id === id); if (!e) return 'not-found';
+        allowed.forEach(k => { if (k in patch) e[k] = patch[k]; });
+        e.updated = new Date().toISOString(); return 'updated';
+      }, 'auto: update signal ' + id);
+    }
+  };
+  render();
+})();
+</script>
+</body>
+</html>
