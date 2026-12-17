@@ -70,6 +70,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg-h{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600;display:flex;align-items:center}
 .dlg-b{padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dlg-b .full{grid-column:1/-1}
+.ctx{font-size:12.5px;color:var(--muted)}.ctx:empty{display:none}.why{font-size:12.5px;color:var(--muted);margin-top:3px}
 .dlg-b label{font-size:12.5px;color:var(--muted);display:block;margin-bottom:4px}
 .dlg-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
 .hint{font-size:12.5px;color:var(--muted)}
@@ -141,6 +142,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <div><label>Entry (แผน)</label><input type="number" step="0.01" name="entry" required></div>
       <div><label>SL</label><input type="number" step="0.01" name="sl" required></div>
       <div><label>TP</label><input type="number" step="0.01" name="tp" required></div>
+      <div class="full"><label>เหตุผลที่เข้า</label><textarea name="entryReason" placeholder="เช่น ราคาแตะเส้นขาขึ้นแล้วแท่ง 15m ปิดเขียว, เทรนด์ 4H ไปทางเดียวกัน"></textarea></div>
+      <div class="full"><label>เหตุผลวาง SL</label><input name="slReason" placeholder="เช่น ใต้ไส้ 3557 เผื่ออีก 0.3 ATR"></div>
+      <div class="full"><label>เหตุผลวาง TP</label><input name="tpReason" placeholder="เช่น 1R / อยู่ก่อนแนวต้าน 3590"></div>
+      <div class="full"><label>ผลออกมาเพราะอะไร (หลังปิดไม้)</label><textarea name="resultReason" placeholder="เช่น ราคาหลุดเส้นแล้วไม่เด้งกลับ, ข่าวออกแรง"></textarea></div>
+      <div class="full ctx" id="ctxView"></div>
       <div class="check" style="align-self:end"><input type="checkbox" name="taken" id="cTaken"><label for="cTaken" style="margin:0;color:var(--text)">ฉันเข้าเทรดจริง</label></div>
       <div><label>ราคาเข้าจริง</label><input type="number" step="0.01" name="actualEntry"></div>
       <div><label>ราคาออกจริง</label><input type="number" step="0.01" name="actualExit"></div>
@@ -334,7 +340,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('#tbody').innerHTML = rs.map(e => {
       const p = myPnl(e), r = myR(e);
       return `<tr>
-        <td>${thTime(e.signalTime)}</td><td>${srcChip(e.source)}</td><td>${esc(e.tf)} · ${esc(e.setup)}</td><td>${dirChip(e.dir)}</td>
+        <td>${thTime(e.signalTime)}</td><td>${srcChip(e.source)}</td><td>${esc(e.tf)} · ${esc(e.setup)}${e.entryReason ? `<div class="why" style="max-width:260px">${esc(e.entryReason)}</div>` : ''}</td><td>${dirChip(e.dir)}</td>
         <td class="num">${fmt(e.entry)}</td><td class="num">${fmt(e.sl)}</td><td class="num">${fmt(e.tp)}</td>
         <td>${statusChip(e.status)}</td>
         <td>${e.taken ? '✅ ' + fmt(e.actualEntry) : '<span class="muted">–</span>'}</td>
@@ -346,6 +352,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       return `<div class="item" data-edit="${esc(e.id)}">
         <div class="row1">${dirChip(e.dir)} ${statusChip(e.status)} ${srcChip(e.source)} <span class="muted">${esc(e.tf)} · ${esc(e.setup)} · ${thTime(e.signalTime)}</span></div>
         <div class="row2">E ${fmt(e.entry)} · SL ${fmt(e.sl)} · TP ${fmt(e.tp)}${e.taken ? ` · <span class="${p > 0 ? 'pos' : p < 0 ? 'neg' : ''}">จริง ${p === null ? 'ยังไม่ปิด' : (p >= 0 ? '+$' : '−$') + Math.abs(p).toFixed(2)}</span>` : ''}</div>
+        ${e.entryReason ? `<div class="why">📍 ${esc(e.entryReason)}</div>` : ''}
+        ${e.resultReason ? `<div class="why">🏁 ${esc(e.resultReason)}</div>` : ''}
         ${e.note ? `<div class="muted" style="font-size:13px;margin-top:3px">${esc(e.note)}</div>` : ''}
       </div>`;
     }).join('');
@@ -364,7 +372,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     $('#btnDelete').dataset.armed = ''; $('#btnDelete').textContent = 'ลบ';
     const v = e || { source: 'manual', tf: '15m', setup: 'A', dir: 'buy', status: 'open', taken: true, lot: 0.01 };
     fE.signalTime.value = toLocalInput(v.signalTime);
-    ['source', 'tf', 'setup', 'dir', 'status', 'entry', 'sl', 'tp', 'actualEntry', 'actualExit', 'lot', 'pnlUsd', 'note'].forEach(k => { fE[k].value = v[k] ?? ''; });
+    ['source', 'tf', 'setup', 'dir', 'status', 'entry', 'sl', 'tp', 'actualEntry', 'actualExit', 'lot', 'pnlUsd', 'note', 'entryReason', 'slReason', 'tpReason', 'resultReason'].forEach(k => { fE[k].value = v[k] ?? ''; });
+    const CTXL = { trend4h: 'เทรนด์ 4H', ema20: 'EMA20', ema50: 'EMA50', rsi: 'RSI', adx: 'ADX', atr: 'ATR', slPts: 'SL (จุด)', tpPts: 'TP (จุด)', line: 'ค่าเส้น' };
+    $('#ctxView').textContent = v.ctx ? 'ข้อมูลกราฟตอนเกิดสัญญาณ: ' + Object.entries(v.ctx).map(([k, x]) => (CTXL[k] || k) + ' ' + x).join(' · ') : '';
     fE.taken.checked = !!v.taken;
     dlgE.showModal();
   }
@@ -375,7 +385,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     const patch = {
       signalTime: fromLocalInput(g('signalTime')), source: g('source'), tf: g('tf'), setup: g('setup'), dir: g('dir'), status: g('status'),
       entry: num(g('entry')), sl: num(g('sl')), tp: num(g('tp')), taken: fE.taken.checked,
-      actualEntry: num(g('actualEntry')), actualExit: num(g('actualExit')), lot: num(g('lot')), pnlUsd: num(g('pnlUsd')), note: g('note').trim()
+      actualEntry: num(g('actualEntry')), actualExit: num(g('actualExit')), lot: num(g('lot')), pnlUsd: num(g('pnlUsd')), note: g('note').trim(),
+      entryReason: g('entryReason').trim(), slReason: g('slReason').trim(), tpReason: g('tpReason').trim(), resultReason: g('resultReason').trim()
     };
     try {
       const id = editingId;
@@ -411,9 +422,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); filter = b.dataset.f; renderTable(); });
   $('#fTf').onchange = renderTable;
   $('#btnReload').onclick = load;
+  const CTX = ['trend4h', 'ema20', 'ema50', 'rsi', 'adx', 'atr', 'slPts', 'tpPts', 'line'];
   $('#btnCsv').onclick = () => {
-    const cols = ['id', 'signalTime', 'source', 'tf', 'setup', 'dir', 'entry', 'sl', 'tp', 'status', 'taken', 'actualEntry', 'actualExit', 'lot', 'pnlUsd', 'note'];
-    const csv = [cols.join(',')].concat(journal.entries.map(e => cols.map(c => { const v = c === 'pnlUsd' ? myPnl(e) : e[c]; const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','))).join('\n');
+    const cols = ['id', 'signalTime', 'source', 'tf', 'setup', 'dir', 'entry', 'sl', 'tp', 'status', 'taken', 'actualEntry', 'actualExit', 'lot', 'pnlUsd', 'note', 'entryReason', 'slReason', 'tpReason', 'resultReason', 'resultTime'].concat(CTX.map(k => 'ctx_' + k));
+    const csv = [cols.join(',')].concat(journal.entries.map(e => cols.map(c => { const v = c === 'pnlUsd' ? myPnl(e) : c.startsWith('ctx_') ? (e.ctx || {})[c.slice(4)] : e[c]; const s = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','))).join('\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'xauusd-journal.csv'; a.click();
   };
   function setSync(t) { $('#sync').textContent = t; }
@@ -421,7 +433,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
   // ---------- automation API (used by the hourly Claude task) ----------
   // Example: await TJ.ready; await TJ.addSignal({id:'s-20261203-1015-15m-buy', signalTime:'2026-12-03T03:15:00Z', tf:'15m', setup:'A', dir:'buy', entry:3650, sl:3644, tp:3656});
-  //          await TJ.updateSignal('s-20261203-1015-15m-buy', {status:'tp', resultTime:'...'});
+  //          await TJ.updateSignal('s-20261203-1015-15m-buy', {status:'tp', resultTime:'...', resultReason:'...'});
+  // Reasons: entryReason, slReason, tpReason, resultReason (text) + ctx {trend4h, ema20, ema50, rsi, adx, atr, slPts, tpPts, line}
   const ready = load();
   window.TJ = {
     ready,
@@ -437,7 +450,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       }, 'auto: add signal ' + s.id);
     },
     async updateSignal(id, patch) {
-      const allowed = ['status', 'resultTime', 'note', 'entry', 'sl', 'tp'];
+      const allowed = ['status', 'resultTime', 'note', 'entry', 'sl', 'tp', 'entryReason', 'slReason', 'tpReason', 'resultReason', 'ctx'];
       return mutate(d => {
         const e = d.entries.find(x => x.id === id); if (!e) return 'not-found';
         allowed.forEach(k => { if (k in patch) e[k] = patch[k]; });
