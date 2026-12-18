@@ -76,11 +76,18 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .hint{font-size:12.5px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 .toast.show{opacity:1}
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0 14px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat .k{font-size:12px;color:var(--muted)}.stat .v{font-family:var(--mono);font-size:17px;margin-top:2px}
+.stat .v.pos{color:var(--green)}.stat .v.neg{color:var(--red)}
+.brk td,.brk th{font-family:var(--mono)}.brk td:first-child,.brk th:first-child{font-family:inherit}
+.brk tr.grp td{color:var(--muted);font-size:12px;background:transparent;padding-top:12px;font-family:inherit}
 .check{display:flex;align-items:center;gap:8px}
 .check input{width:auto}
 @media (max-width:760px){
   .sync{order:5;width:100%;margin-left:0}
   .cards{grid-template-columns:repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
   .tbl{display:none}.list{display:block}
   .dlg-b{grid-template-columns:1fr}
 }
@@ -104,6 +111,20 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <h2>กราฟผลสะสม (R)</h2>
     <div class="legend"><span><i style="background:var(--gold)"></i>ไม้จริงของฉัน</span><span><i style="background:var(--blue)"></i>ตามสัญญาณระบบ</span></div>
     <div id="chart"></div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar" style="margin-bottom:0">
+      <h2 style="margin:0">สถิติ</h2>
+      <div class="spacer"></div>
+      <div class="tabs" id="sTabs">
+        <button data-s="sig" class="on">ตามสัญญาณระบบ</button>
+        <button data-s="mine">ไม้จริงของฉัน</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div style="overflow-x:auto"><table class="brk"><thead><tr><th>แยกตาม</th><th>ไม้</th><th>ชนะ</th><th>R รวม</th><th>R/ไม้</th><th>PF</th></tr></thead><tbody id="brk"></tbody></table></div>
+    <p class="hint" id="statHint" style="margin:8px 0 0"></p>
   </section>
 
   <section class="panel">
@@ -136,7 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       <div><label>เวลา (ไทย)</label><input type="datetime-local" name="signalTime" required></div>
       <div><label>ที่มา</label><select name="source"><option value="manual">บันทึกเอง</option><option value="auto">สัญญาณระบบ</option></select></div>
       <div><label>TF</label><select name="tf"><option>15m</option><option>4H</option><option>อื่นๆ</option></select></div>
-      <div><label>Setup</label><select name="setup"><option value="A">A – Bounce</option><option value="B">B – Break &amp; Retest</option><option value="-">อื่นๆ</option></select></div>
+      <div><label>Setup</label><select name="setup"><option value="A">A – Bounce</option><option value="B">B – Break &amp; Retest</option><option value="FVG">FVG + VWAP</option><option value="-">อื่นๆ</option></select></div>
       <div><label>ทิศ</label><select name="dir"><option value="buy">Buy</option><option value="sell">Sell</option></select></div>
       <div><label>ผลสัญญาณ</label><select name="status"><option value="open">ยังเปิดอยู่</option><option value="tp">ชน TP</option><option value="sl">ชน SL</option><option value="cancel">ยกเลิก/ไม่เกิด</option></select></div>
       <div><label>Entry (แผน)</label><input type="number" step="0.01" name="entry" required></div>
@@ -305,7 +326,53 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       card('ไม้จริงของฉัน', mine.length, `Win rate ${mine.length ? (mineW / mine.length * 100).toFixed(0) : 0}% · ${fmtSigned(mineR, 1)}R`) +
       card('กำไร/ขาดทุนจริง', (pnl >= 0 ? '+$' : '−$') + Math.abs(pnl).toFixed(2), 'รวมทุกไม้ที่บันทึก', pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : '');
     renderChart();
+    renderStats();
     renderTable();
+  }
+
+  // ---------- statistics ----------
+  let statMode = 'sig';
+  const sysOf = e => (e.setup === 'FVG' || String(e.id || '').startsWith('f-')) ? 'FVG + VWAP' : e.source === 'auto' ? 'Trend Line' : 'บันทึกเอง';
+  const sessOf = iso => { const h = (new Date(iso).getUTCHours() + 7) % 24; return h >= 6 && h < 14 ? 'เอเชีย (06–14)' : h >= 14 && h < 19 ? 'ยุโรป (14–19)' : 'อเมริกา (19–06)'; };
+  const monthOf = iso => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(0, 7);
+  function statRows() {
+    const es = journal.entries.slice().sort((a, b) => (a.signalTime || '').localeCompare(b.signalTime || ''));
+    if (statMode === 'sig') return es.filter(e => e.source === 'auto' && sigR(e) !== null).map(e => ({ e, r: sigR(e), win: e.status === 'tp' }));
+    return es.filter(e => e.taken && myR(e) !== null).map(e => ({ e, r: myR(e), win: (myPnl(e) ?? myR(e)) > 0, usd: myPnl(e) }));
+  }
+  function agg(list) {
+    const n = list.length, w = list.filter(x => x.win).length;
+    const gw = list.filter(x => x.r > 0).reduce((s, x) => s + x.r, 0), gl = -list.filter(x => x.r < 0).reduce((s, x) => s + x.r, 0);
+    const tot = list.reduce((s, x) => s + x.r, 0);
+    let pk = 0, cur = 0, dd = 0, sw = 0, sl = 0, mw = 0, ml = 0;
+    list.forEach(x => { cur += x.r; pk = Math.max(pk, cur); dd = Math.max(dd, pk - cur); if (x.win) { sw++; sl = 0; mw = Math.max(mw, sw); } else { sl++; sw = 0; ml = Math.max(ml, sl); } });
+    const holds = list.map(x => x.e.resultTime && x.e.signalTime ? (new Date(x.e.resultTime) - new Date(x.e.signalTime)) / 60000 : null).filter(v => v !== null && v >= 0);
+    return { n, w, wr: n ? w / n * 100 : 0, tot, exp: n ? tot / n : 0, pf: gl ? gw / gl : (gw ? Infinity : 0), avgW: w ? gw / Math.max(1, list.filter(x => x.r > 0).length) : 0, avgL: gl ? -gl / Math.max(1, list.filter(x => x.r < 0).length) : 0, dd, mw, ml, hold: holds.length ? holds.reduce((s, v) => s + v, 0) / holds.length : null, usd: list.some(x => x.usd !== undefined) ? list.reduce((s, x) => s + (x.usd || 0), 0) : null };
+  }
+  const fmtPF = v => v === Infinity ? '∞' : v.toFixed(2);
+  const fmtHold = m => m === null ? '–' : m >= 1440 ? (m / 1440).toFixed(1) + ' วัน' : m >= 60 ? (m / 60).toFixed(1) + ' ชม.' : Math.round(m) + ' นาที';
+  function renderStats() {
+    const list = statRows(), a = agg(list);
+    const st = (k, v, cls = '') => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+    const sg = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+    $('#stats').innerHTML = !list.length ? '<div class="empty" style="grid-column:1/-1">ยังไม่มีไม้ที่ปิดแล้ว</div>' :
+      st('จำนวนไม้', a.n) + st('Win rate', a.wr.toFixed(1) + '%', a.wr >= 50 ? 'pos' : 'neg') + st('ผลรวม', fmtSigned(a.tot, 1) + 'R', sg(a.tot)) +
+      st('เฉลี่ยต่อไม้', fmtSigned(a.exp, 2) + 'R', sg(a.exp)) + st('Profit Factor', fmtPF(a.pf), a.pf >= 1 ? 'pos' : 'neg') + st('ลดลงสูงสุด', a.dd > 0.05 ? '−' + a.dd.toFixed(1) + 'R' : '0R', a.dd > 0.05 ? 'neg' : '') +
+      st('ชนะเฉลี่ย', fmtSigned(a.avgW, 2) + 'R', 'pos') + st('แพ้เฉลี่ย', fmtSigned(a.avgL, 2) + 'R', a.avgL ? 'neg' : '') + st('ชนะติดกันสูงสุด', a.mw + ' ไม้') +
+      st('แพ้ติดกันสูงสุด', a.ml + ' ไม้', a.ml >= 3 ? 'neg' : '') + st('ถือเฉลี่ย', fmtHold(a.hold)) +
+      (a.usd !== null ? st('กำไร/ขาดทุน', (a.usd >= 0 ? '+$' : '−$') + Math.abs(a.usd).toFixed(2), sg(a.usd)) : st('ยังเปิดอยู่', journal.entries.filter(e => e.status === 'open' && e.source === 'auto').length + ' สัญญาณ'));
+    const groups = [['ระบบ', x => sysOf(x.e)], ['ทิศ', x => x.e.dir === 'sell' ? 'ขาย' : 'ซื้อ'], ['TF', x => x.e.tf || '–'], ['Setup', x => x.e.setup || '–'], ['ช่วงเวลาเข้า', x => sessOf(x.e.signalTime)], ['เดือน', x => monthOf(x.e.signalTime)]];
+    let html = '';
+    groups.forEach(([g, f]) => {
+      const m = new Map(); list.forEach(x => { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); });
+      html += `<tr class="grp"><td colspan="6">${g}</td></tr>`;
+      [...m.entries()].sort((p, q) => g === 'เดือน' ? q[0].localeCompare(p[0]) : q[1].length - p[1].length).forEach(([k, l]) => {
+        const b = agg(l);
+        html += `<tr><td>${esc(k)}</td><td>${b.n}</td><td>${b.wr.toFixed(0)}%</td><td class="${b.tot > 0 ? 'pos' : b.tot < 0 ? 'neg' : ''}">${fmtSigned(b.tot, 1)}</td><td>${fmtSigned(b.exp, 2)}</td><td>${fmtPF(b.pf)}</td></tr>`;
+      });
+    });
+    $('#brk').innerHTML = list.length ? html : '';
+    $('#statHint').textContent = statMode === 'sig' ? 'คิดจากทุกสัญญาณที่ปิดแล้ว (ชน TP/SL) แบบเข้าตามระบบทุกไม้ ยังไม่หัก spread · Profit Factor = กำไรรวม ÷ ขาดทุนรวม (เกิน 1 = กำไร)' : 'คิดจากไม้ที่ติ๊ก "ฉันเข้าเทรดจริง" และมีราคาเข้า/ออกจริง · R = ระยะที่ได้/เสีย ÷ ระยะ SL';
   }
 
   function renderChart() {
@@ -420,6 +487,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
   // ---------- misc ----------
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); filter = b.dataset.f; renderTable(); });
+  document.querySelectorAll('#sTabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#sTabs button').forEach(x => x.classList.remove('on')); b.classList.add('on'); statMode = b.dataset.s; renderStats(); });
   $('#fTf').onchange = renderTable;
   $('#btnReload').onclick = load;
   const CTX = ['trend4h', 'ema20', 'ema50', 'rsi', 'adx', 'atr', 'slPts', 'tpPts', 'line'];
